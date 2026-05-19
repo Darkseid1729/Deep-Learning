@@ -1,0 +1,60 @@
+Multimodal Brain Tumor Segmentation using BraTS 2020 (FLAIR + Text) with Vision 
+Language Models  
+1. Title 
+Text-Guided Brain Tumor Segmentation using Vision Language Models with FLAIR MRI and 
+Radiology Reports 
+2. Objective 
+To develop a multimodal deep learning framework that integrates FLAIR MRI images (BraTS 
+2020) and textual descriptions (Text BraTS 2020) for accurate brain tumor segmentation, using 
+a VLM -based approach to align image and text representations. 
+3. Dataset Details 
+3.1 Image Dataset 
+BraTS 2020 FLAIR MRI dataset 
+Link: https://www.kaggle.com/datasets/hussainnasirkhan/flair-brats2020 
+Data includes MRI slices and corresponding segmentation masks. 
+3.2 Text Dataset 
+Text BraTS 2020 
+https://drive.google.com/file/d/17YKI4nwPW8qMKlg9k53dVax7F_1JCk9B/view?usp=drivesdk 
+Contains radiology-style descriptions including tumor location, edema information, and structural 
+characteristics. 
+4. Problem Statement 
+Design and implement a system that takes MRI images and corresponding text descriptions as 
+input, learns a joint representation using CLIP, performs pixel-wise tumor segmentation, and 
+demonstrates how textual information improves segmentation performance. 
+5. Methodology (To Be Designed by Students) 
+Students are expected to independently design the image preprocessing pipeline, text 
+preprocessing pipeline, model architecture, and training strategy. The system must include a 
+segmentation backbone, a VLM-based multimodal component, and a fusion mechanism 
+combining image and text features. 
+6. Required Graphs and Visualizations 
+6.1 Training Performance 
+Dice Score vs Epoch 
+IoU vs Epoch 
+Loss vs Epoch 
+6.2 Segmentation Results 
+Input MRI image 
+Ground truth mask 
+Predicted mask 
+Overlay visualization (prediction vs ground truth) 
+6.3 Attention / Explainability 
+Visualization of model focus regions (e.g., Grad-CAM, attention maps) 
+6.4 Ablation Study 
+Compare performance of model without text input and model with text input. 
+Include Dice Score comparison and IoU comparison. 
+6.5 Embedding Analysis 
+t-SNE  visualization of image and text embeddings to demonstrate alignment in embedding 
+space. 
+6.6 Error Analysis 
+Dice score distribution and visualization of failure cases 
+7. Evaluation Metrics 
+Dice Coefficient 
+Intersection over Union (IoU) 
+Hausdorff Distance 
+Precision and Recall 
+ROUGE and BLEU for text  
+8. Deliverables 
+Students must submit source code (Python, PyTorch/TensorFlow)with output cells being visible , 
+a project report (PDF) including methodology, architecture diagram, graphs and analysis, 
+results, and output visualizations. A demo/interface is optional. 
+Note: There will be 155 slices (image)per patient. But the text will be one only. Make sure 
+to match one patient’s image to the corresponding text.  

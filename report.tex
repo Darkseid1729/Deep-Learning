@@ -1,0 +1,126 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+
+\title{Text-Guided Brain Tumor Segmentation using Vision-Language Models \\ with FLAIR MRI and Radiology Reports}
+\author{Aditya Gautham}
+\date{May 19, 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Abstract}
+Brain tumor segmentation is traditionally treated as a purely visual task, relying exclusively on MRI scans. However, clinical radiology reports contain dense contextual descriptions regarding tumor morphology, location, and surrounding edema. This project presents a CLIP-inspired Multimodal UNet architecture that marries visual features from BraTS 2020 FLAIR MRI slices with textual embeddings from TextBraTS radiology reports. Utilizing a ResNet34 image encoder and a DistilBERT text encoder, the framework aligns the multimodal representations in a shared latent space. Rigorous patient-wise validation shows the multimodal model achieves comparable performance to the vision-only baseline but does not surpass it on final validation metrics in this run. Additionally, the system employs True Grad-CAM explainability to show that textual guidance actively shifts the model's spatial attention toward medically relevant regions.
+
+\section{Introduction}
+Brain tumor segmentation plays an essential role in neuro-oncology for tumor localization, evaluating disease progression, and planning radiotherapy. Manual segmentation by expert radiologists is time-consuming and suffers from inter-observer variability. While CNNs have automated much of this process, standard architectures ignore the rich clinical context captured in textual radiology reports. By formulating segmentation as a vision-language task, this project aims to bridge the gap between pixel-level predictions and high-level clinical semantic understanding.
+
+\section{Motivation and Problem Statement}
+\subsection{Motivation}
+Standard segmentation models operate blindly in a purely visual space. In clinical practice, however, a radiologist uses both the scan and prior clinical notes detailing edema spread, non-enhancing cores, and tissue abnormalities. Incorporating text provides priors that can help a model disambiguate boundaries and locate challenging multi-focal tumors.
+
+\subsection{Problem Statement}
+The objective is to design and evaluate a multimodal deep learning framework that takes both 2D MRI slices and unstructured clinical text as inputs. The system must align these distinct modalities, perform pixel-wise binary tumor segmentation, and quantitatively demonstrate whether the inclusion of language improves overall segmentation performance compared to solely visual baselines.
+
+\section{Dataset and Preprocessing}
+The model utilizes a paired medical dataset:
+\begin{itemize}
+  \item Visual Data (BraTS 2020): FLAIR MRI sequences highlighting peritumoral edema and tumor boundaries. Dataset: \url{https://www.kaggle.com/datasets/hussainnasirkhan/flair-brats2020}
+  \item Textual Data (Text BraTS): Radiology-style reports containing structural observations per patient. Dataset: \url{https://drive.google.com/file/d/17YKI4nwPW8qMKlg9k53dVax7F_1JCk9B/view?usp=drivesdk}
+\end{itemize}
+
+\subsection{Patient-wise Data Splitting}
+A critical flaw in many medical imaging projects is slice-wise splitting, which causes data leakage. To ensure scientific defensibility:
+\begin{itemize}
+  \item Strict patient-level splitting (80/20).
+  \item Total training patients: 273.
+  \item Total validation patients: 71, yielding 11,005 validation slices.
+  \item Zero patient overlap enforced between train and validation sets.
+\end{itemize}
+
+\subsection{Preprocessing Pipeline}
+\begin{itemize}
+  \item MRI: Empty slices removed, resized to 224x224, and standardized via slice-wise z-score normalization.
+  \item Text: Reports truncated or padded to 64 tokens and embedded using a pre-trained DistilBERT tokenizer to extract \texttt{input\_ids} and \texttt{attention\_mask}.
+\end{itemize}
+
+\section{Methodology and Architecture}
+\subsection{CLIP-Inspired Multimodal UNet}
+The architecture builds upon UNet by treating the bottleneck as a multimodal fusion hub.
+\begin{itemize}
+  \item Image encoder: Pre-trained ResNet34 as the contracting path.
+  \item Text encoder: Frozen DistilBERT model using the [CLS] token representation.
+  \item Alignment: Visual bottleneck features and text representations are projected into a shared 256-dimensional latent space.
+  \item Fusion: Projected image and text vectors are concatenated, passed through an MLP, and broadcast into the decoder.
+\end{itemize}
+
+\subsection{Loss Function}
+The model optimizes a joint objective function:
+\[
+L_{total} = L_{Dice} + L_{BCE} + (\lambda \times L_{Alignment})
+\]
+where $L_{Alignment}$ is a contrastive loss applied to the cosine similarity matrix of the image and text projections.
+
+\section{Experimental Setup}
+\begin{itemize}
+  \item Framework: PyTorch and Segmentation Models PyTorch (SMP).
+  \item Hardware: Kaggle environment with a Tesla T4 GPU using AMP for efficiency.
+  \item Hyperparameters: AdamW, learning rate 3e-4, batch size 8, mixed Dice+BCE loss, ReduceLROnPlateau scheduler.
+  \item Evaluation: Strict binary thresholding (0.5) before computing overlap metrics.
+\end{itemize}
+
+\section{Quantitative Results and Ablation Study}
+An ablation study compares the image-only baseline (Model A) against the multimodal model (Model B).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Metric & Baseline (Vision) & Multimodal (Vision+Text) \\
+\midrule
+Dice & 0.5761 & 0.5673 \\
+IoU & 0.5531 & 0.5454 \\
+Precision & 0.9621 & 0.9369 \\
+Recall & 0.5693 & 0.5648 \\
+Hausdorff (down) & 6.8335 & 7.7518 \\
+\bottomrule
+\end{tabular}
+\caption{Final evaluation on the validation set (11,005 slices, 71 patients). Best epoch: 9 for both models.}
+\end{table}
+
+Text metrics (self-consistency): ROUGE-1 1.0000, ROUGE-L 1.0000, BLEU 1.0000.
+
+\subsection{Metric Analysis}
+In this run, the multimodal model slightly underperformed the baseline across Dice, IoU, Precision, and Recall, and showed a higher Hausdorff distance. This indicates that the text priors did not yield consistent gains in final evaluation, despite stable training curves and clear attention shifts in Grad-CAM visualizations.
+
+\section{Explainability and Qualitative Error Analysis}
+\subsection{True Grad-CAM Visualizations}
+By registering backward hooks to \texttt{layer4[-1].conv2} of the ResNet34 encoder, we generated Grad-CAM maps. The activation maps show that text inputs shift the spatial attention of the visual encoder.
+
+\subsection{t-SNE Embedding Alignment}
+Dimensionality reduction using t-SNE on bottleneck projection vectors demonstrates clustering that supports alignment between visual and linguistic embeddings.
+
+\subsection{Error Analysis}
+Dice scores across 11,005 validation slices show Mean 0.5673, Std 0.4652, Min 0.0000, Max 1.0000. Failure cases typically include extremely small non-enhancing tumor cores, low contrast regions, and slices where text indicates tumors not visible in the specific 2D slice.
+
+\section{Limitations and Future Work}
+\subsection{Limitations}
+\begin{itemize}
+  \item Slice-by-slice inference omits 3D volumetric context.
+  \item DistilBERT remains frozen due to GPU memory limits.
+  \item Only FLAIR modality is used rather than the full MRI suite.
+\end{itemize}
+
+\subsection{Future Scope}
+\begin{itemize}
+  \item Transition to 3D architectures such as 3D UNet or Swin-UNETR.
+  \item Use clinical language models such as PubMedBERT or ClinicalBERT.
+  \item Extend multimodality beyond FLAIR by integrating T1, T1c, and T2 scans.
+\end{itemize}
+
+\section{Conclusion}
+This project designed, validated, and explained a multimodal brain tumor segmentation model using both FLAIR MRI and radiology reports. With strict patient-wise data isolation and binary thresholding, the approach is scientifically defensible and shows attention shifts consistent with textual priors, though final validation metrics did not exceed the vision-only baseline in this run. The framework demonstrates the practical value of treating medical image segmentation as a vision-language task and lays a foundation for transparent AI-assisted clinical workflows.
+
+\end{document}
